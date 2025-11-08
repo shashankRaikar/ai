@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
 import { 
   BookOpen, 
   Plus, 
@@ -20,6 +22,7 @@ import {
   Award
 } from 'lucide-react'
 import { useAuth } from '@/components/providers'
+import { exportCourseData } from '@/lib/export'
 
 interface Course {
   id: string
@@ -37,6 +40,23 @@ interface Course {
 
 export default function Courses() {
   const { isLoggedIn } = useAuth()
+  const [isAddCourseModalOpen, setIsAddCourseModalOpen] = useState(false)
+  const [isViewCourseModalOpen, setIsViewCourseModalOpen] = useState(false)
+  const [isEditCourseModalOpen, setIsEditCourseModalOpen] = useState(false)
+  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null)
+  const [newCourseData, setNewCourseData] = useState({
+    id: '',
+    courseCode: '',
+    courseName: '',
+    type: '',
+    category: '',
+    credits: '',
+    program: '',
+    semester: '',
+    description: '',
+    enrolled: '',
+    capacity: ''
+  })
   const [searchTerm, setSearchTerm] = useState('')
   const [courses, setCourses] = useState<Course[]>([
     {
@@ -140,6 +160,247 @@ export default function Courses() {
     }
   }
 
+  const handleNewCourseInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { id, value } = e.target
+    setNewCourseData(prev => ({ ...prev, [id]: value }))
+  }
+
+  const handleAddCourse = () => {
+    const newCourse = {
+      ...newCourseData,
+      id: (courses.length + 1).toString(),
+      credits: parseInt(newCourseData.credits, 10) || 0,
+      semester: parseInt(newCourseData.semester, 10) || 0,
+      enrolled: parseInt(newCourseData.enrolled, 10) || 0,
+      capacity: parseInt(newCourseData.capacity, 10) || 0,
+    }
+    setCourses(prev => [...prev, newCourse])
+    setIsAddCourseModalOpen(false)
+    setNewCourseData({
+      id: '',
+      courseCode: '',
+      courseName: '',
+      type: '',
+      category: '',
+      credits: '',
+      program: '',
+      semester: '',
+      description: '',
+      enrolled: '',
+      capacity: ''
+    })
+  }
+
+  const handleDeleteCourse = (courseId: string) => {
+    if (window.confirm('Are you sure you want to delete this course?')) {
+      setCourses(prev => prev.filter(course => course.id !== courseId))
+    }
+  }
+
+  const handleUpdateCourse = () => {
+    const updatedCourse = {
+      ...newCourseData,
+      credits: parseInt(newCourseData.credits, 10) || 0,
+      semester: parseInt(newCourseData.semester, 10) || 0,
+      enrolled: parseInt(newCourseData.enrolled, 10) || 0,
+      capacity: parseInt(newCourseData.capacity, 10) || 0,
+    }
+    setCourses(prev => prev.map(course => course.id === updatedCourse.id ? updatedCourse : course))
+    setIsEditCourseModalOpen(false)
+    setNewCourseData({
+      id: '',
+      courseCode: '',
+      courseName: '',
+      type: '',
+      category: '',
+      credits: '',
+      program: '',
+      semester: '',
+      description: '',
+      enrolled: '',
+      capacity: ''
+    })
+  }
+
+  const renderEditCourseModal = () => (
+    <Dialog open={isEditCourseModalOpen} onOpenChange={setIsEditCourseModalOpen}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Edit Course</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-4 py-4">
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="courseCode" className="text-right">
+              Course Code
+            </Label>
+            <Input id="courseCode" value={newCourseData.courseCode} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="courseName" className="text-right">
+              Course Name
+            </Label>
+            <Input id="courseName" value={newCourseData.courseName} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="type" className="text-right">
+              Type
+            </Label>
+            <Input id="type" value={newCourseData.type} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="category" className="text-right">
+              Category
+            </Label>
+            <Input id="category" value={newCourseData.category} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="credits" className="text-right">
+              Credits
+            </Label>
+            <Input id="credits" type="number" value={newCourseData.credits} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="program" className="text-right">
+              Program
+            </Label>
+            <Input id="program" value={newCourseData.program} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="semester" className="text-right">
+              Semester
+            </Label>
+            <Input id="semester" type="number" value={newCourseData.semester} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="description" className="text-right">
+              Description
+            </Label>
+            <Input id="description" value={newCourseData.description} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="enrolled" className="text-right">
+              Enrolled
+            </Label>
+            <Input id="enrolled" type="number" value={newCourseData.enrolled} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="capacity" className="text-right">
+              Capacity
+            </Label>
+            <Input id="capacity" type="number" value={newCourseData.capacity} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setIsEditCourseModalOpen(false)}>Cancel</Button>
+          <Button onClick={handleUpdateCourse}>Save Changes</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+
+  const renderViewCourseModal = () => {
+    if (!selectedCourse) return null
+
+    return (
+      <Dialog open={isViewCourseModalOpen} onOpenChange={setIsViewCourseModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{selectedCourse.courseName}</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 space-y-2">
+            <p><strong>Course Code:</strong> {selectedCourse.courseCode}</p>
+            <p><strong>Type:</strong> {selectedCourse.type}</p>
+            <p><strong>Category:</strong> {selectedCourse.category}</p>
+            <p><strong>Credits:</strong> {selectedCourse.credits}</p>
+            <p><strong>Program:</strong> {selectedCourse.program}</p>
+            <p><strong>Semester:</strong> {selectedCourse.semester}</p>
+            <p><strong>Description:</strong> {selectedCourse.description}</p>
+            <p><strong>Enrollment:</strong> {selectedCourse.enrolled}/{selectedCourse.capacity}</p>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setIsViewCourseModalOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
+  const renderAddCourseModal = () => (
+    <Dialog open={isAddCourseModalOpen} onOpenChange={setIsAddCourseModalOpen}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Add New Course</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-4 py-4">
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="courseCode" className="text-right">
+              Course Code
+            </Label>
+            <Input id="courseCode" value={newCourseData.courseCode} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="courseName" className="text-right">
+              Course Name
+            </Label>
+            <Input id="courseName" value={newCourseData.courseName} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="type" className="text-right">
+              Type
+            </Label>
+            <Input id="type" value={newCourseData.type} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="category" className="text-right">
+              Category
+            </Label>
+            <Input id="category" value={newCourseData.category} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="credits" className="text-right">
+              Credits
+            </Label>
+            <Input id="credits" type="number" value={newCourseData.credits} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="program" className="text-right">
+              Program
+            </Label>
+            <Input id="program" value={newCourseData.program} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="semester" className="text-right">
+              Semester
+            </Label>
+            <Input id="semester" type="number" value={newCourseData.semester} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="description" className="text-right">
+              Description
+            </Label>
+            <Input id="description" value={newCourseData.description} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="enrolled" className="text-right">
+              Enrolled
+            </Label>
+            <Input id="enrolled" type="number" value={newCourseData.enrolled} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="capacity" className="text-right">
+              Capacity
+            </Label>
+            <Input id="capacity" type="number" value={newCourseData.capacity} onChange={handleNewCourseInputChange} className="col-span-3" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setIsAddCourseModalOpen(false)}>Cancel</Button>
+          <Button onClick={handleAddCourse}>Add Course</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -158,7 +419,7 @@ export default function Courses() {
                 Manage and organize academic courses
               </p>
             </div>
-            <Button className="bg-blue-600 hover:bg-blue-700">
+            <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setIsAddCourseModalOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Add Course
             </Button>
@@ -247,7 +508,7 @@ export default function Courses() {
                   <Filter className="h-4 w-4 mr-2" />
                   Filter
                 </Button>
-                <Button variant="outline">
+                <Button variant="outline" onClick={() => exportCourseData(courses)}>
                   <Download className="h-4 w-4 mr-2" />
                   Export
                 </Button>
@@ -342,13 +603,31 @@ export default function Courses() {
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex space-x-2">
-                            <Button variant="ghost" size="sm">
+                            <Button variant="ghost" size="sm" onClick={() => {
+                              setSelectedCourse(course)
+                              setIsViewCourseModalOpen(true)
+                            }}>
                               <Eye className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="sm">
+                            <Button variant="ghost" size="sm" onClick={() => {
+                              setNewCourseData({
+                                id: course.id,
+                                courseCode: course.courseCode,
+                                courseName: course.courseName,
+                                type: course.type,
+                                category: course.category,
+                                credits: course.credits.toString(),
+                                program: course.program,
+                                semester: course.semester.toString(),
+                                description: course.description || '',
+                                enrolled: (course.enrolled || '').toString(),
+                                capacity: (course.capacity || '').toString()
+                              })
+                              setIsEditCourseModalOpen(true)
+                            }}>
                               <Edit className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700">
+                            <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700" onClick={() => handleDeleteCourse(course.id)}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
@@ -361,6 +640,9 @@ export default function Courses() {
             </CardContent>
           </Card>
         </motion.div>
+        {renderAddCourseModal()}
+        {renderViewCourseModal()}
+        {renderEditCourseModal()}
       </div>
     </div>
   )

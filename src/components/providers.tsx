@@ -3,15 +3,35 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { ThemeProvider as NextThemesProvider } from 'next-themes'
 
-const AuthContext = createContext({
+interface User {
+  id: string;
+  name: string;
+  email: string;
+  avatar?: string;
+  role: string;
+  isActive: boolean;
+  isPremium: boolean;
+  actionsCount: number;
+  daysActive: number;
+  joinedAt: string;
+}
+
+interface AuthContextType {
+  user: User | null;
+  login: (userData: User) => void;
+  logout: () => void;
+  isLoggedIn: boolean;
+}
+
+const AuthContext = createContext<AuthContextType>({
   user: null,
-  login: (userData: any) => {},
+  login: () => {},
   logout: () => {},
   isLoggedIn: false,
 })
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<User | null>(null)
   const [isLoggedIn, setIsLoggedIn] = useState(false)
 
   useEffect(() => {
@@ -22,7 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  const login = (userData: any) => {
+  const login = (userData: User) => {
     setUser(userData)
     setIsLoggedIn(true)
     localStorage.setItem('user', JSON.stringify(userData))
@@ -43,9 +63,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export const useAuth = () => useContext(AuthContext)
 
+type Attribute = 'class' | 'data-theme'
+
 interface ThemeProviderProps {
   children: React.ReactNode
-  attribute?: string
+  attribute?: Attribute | Attribute[]
   defaultTheme?: string
   enableSystem?: boolean
   disableTransitionOnChange?: boolean

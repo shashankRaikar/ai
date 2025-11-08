@@ -6,6 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { 
   Users, 
   UserCheck, 
@@ -29,6 +32,8 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/components/providers'
 import { exportStudentData, exportFacultyData, exportCourseData } from '@/lib/export'
+import Link from 'next/link'
+import { students as mockStudents, faculty as mockFaculty, courses as mockCourses, classrooms as mockClassrooms } from '@/lib/mock-data'
 
 interface DashboardStats {
   activeUsers: number
@@ -54,12 +59,33 @@ interface Program {
 export default function Dashboard() {
   const { user, isLoggedIn } = useAuth()
   const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'faculty' | 'reports'>('overview')
-  const [searchTerm, setSearchTerm] = useState('')
-  const [stats, setStats] = useState<DashboardStats>({
-    activeUsers: 1247,
-    facultyMembers: 89,
-    activeCourses: 156,
-    classrooms: 42
+  const [isAddStudentModalOpen, setIsAddStudentModalOpen] = useState(false)
+  const [isAddFacultyModalOpen, setIsAddFacultyModalOpen] = useState(false)
+  const [isRoomDetailsModalOpen, setIsRoomDetailsModalOpen] = useState(false)
+  const [newStudentData, setNewStudentData] = useState({
+    id: '',
+    name: '',
+    program: '',
+    semester: '',
+    major: '',
+    minor: '',
+    credits: ''
+  })
+  const [newFacultyData, setNewFacultyData] = useState({
+    id: '',
+    name: '',
+    department: '',
+    expertise: '',
+    workload: '',
+    availability: ''
+  })
+  const [studentSearchTerm, setStudentSearchTerm] = useState('')
+  const [facultySearchTerm, setFacultySearchTerm] = useState('')
+  const [stats, setStats] = useState({
+    activeUsers: 0,
+    facultyMembers: 0,
+    activeCourses: 0,
+    classrooms: 0
   })
 
   const [recentActivities] = useState<RecentActivity[]>([
@@ -96,102 +122,26 @@ export default function Dashboard() {
     { name: 'ITEP Science Education', enrolled: 55, capacity: 60, color: 'bg-orange-500' }
   ])
 
-  const [students] = useState([
-    {
-      id: 'STU001',
-      name: 'Priya Sharma',
-      program: 'B.Ed.',
-      semester: 3,
-      major: 'Mathematics Education',
-      minor: 'Computer Science',
-      credits: 22
-    },
-    {
-      id: 'STU002',
-      name: 'Rahul Verma',
-      program: 'FYUP',
-      semester: 5,
-      major: 'History',
-      minor: 'Political Science',
-      credits: 20
-    },
-    {
-      id: 'STU003',
-      name: 'Anjali Patel',
-      program: 'M.Ed.',
-      semester: 2,
-      major: 'Educational Psychology',
-      minor: 'Guidance & Counseling',
-      credits: 18
-    },
-    {
-      id: 'STU004',
-      name: 'Vikram Singh',
-      program: 'ITEP',
-      semester: 4,
-      major: 'Science Education',
-      minor: 'Environmental Studies',
-      credits: 24
-    },
-    {
-      id: 'STU005',
-      name: 'Neha Gupta',
-      program: 'B.Ed.',
-      semester: 1,
-      major: 'English Education',
-      minor: 'Hindi',
-      credits: 20
-    }
-  ])
-
-  const [faculty] = useState([
-    {
-      id: 'FAC001',
-      name: 'Dr. Rajesh Kumar',
-      department: 'Mathematics',
-      expertise: 'Algebra, Calculus',
-      workload: 18,
-      availability: 'Mon-Wed-Fri'
-    },
-    {
-      id: 'FAC002',
-      name: 'Prof. Sarah Johnson',
-      department: 'Psychology',
-      expertise: 'Educational Psychology',
-      workload: 16,
-      availability: 'Tue-Thu'
-    },
-    {
-      id: 'FAC003',
-      name: 'Dr. Amit Sharma',
-      department: 'Science',
-      expertise: 'Physics, Chemistry',
-      workload: 20,
-      availability: 'Mon-Wed-Thu'
-    },
-    {
-      id: 'FAC004',
-      name: 'Prof. Meera Patel',
-      department: 'Languages',
-      expertise: 'English Literature',
-      workload: 14,
-      availability: 'Tue-Fri'
-    },
-    {
-      id: 'FAC005',
-      name: 'Dr. Vikram Singh',
-      department: 'History',
-      expertise: 'Modern History',
-      workload: 15,
-      availability: 'Mon-Thu-Fri'
-    }
-  ])
+  const [students, setStudents] = useState(mockStudents)
+  const [faculty, setFaculty] = useState(mockFaculty)
+  const [courses, setCourses] = useState(mockCourses)
+  const [classrooms, setClassrooms] = useState(mockClassrooms)
 
   useEffect(() => {
     if (!isLoggedIn) {
       window.location.href = '/auth'
     }
   }, [isLoggedIn])
+
+  useEffect(() => {
+    setStats(prevStats => ({
+      ...prevStats,
+      activeUsers: students.length,
+      facultyMembers: faculty.length,
+      activeCourses: courses.length,
+      classrooms: classrooms.length
+    }))
+  }, [students, faculty, courses, classrooms])
 
   if (!isLoggedIn) {
     return <div>Loading...</div>
@@ -207,6 +157,174 @@ export default function Dashboard() {
         return <Clock className="h-4 w-4 text-blue-500" />
     }
   }
+
+  const handleNewStudentInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { id, value } = e.target
+    setNewStudentData(prev => ({ ...prev, [id]: value }))
+  }
+
+  const handleAddStudent = () => {
+    const newStudent = {
+      ...newStudentData,
+      id: `STU${(students.length + 1).toString().padStart(3, '0')}`,
+      semester: parseInt(newStudentData.semester, 10) || 0,
+      credits: parseInt(newStudentData.credits, 10) || 0
+    }
+    setStudents(prev => [...prev, newStudent])
+    setIsAddStudentModalOpen(false)
+    setNewStudentData({
+      id: '',
+      name: '',
+      program: '',
+      semester: '',
+      major: '',
+      minor: '',
+      credits: ''
+    })
+  }
+
+  const handleNewFacultyInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { id, value } = e.target
+    setNewFacultyData(prev => ({ ...prev, [id]: value }))
+  }
+
+  const handleAddFaculty = () => {
+    const newFaculty = {
+      ...newFacultyData,
+      id: `FAC${(faculty.length + 1).toString().padStart(3, '0')}`,
+      workload: parseInt(newFacultyData.workload, 10) || 0,
+    }
+    setFaculty(prev => [...prev, newFaculty])
+    setIsAddFacultyModalOpen(false)
+    setNewFacultyData({
+      id: '',
+      name: '',
+      department: '',
+      expertise: '',
+      workload: '',
+      availability: ''
+    })
+  }
+
+  const renderRoomDetailsModal = () => (
+    <Dialog open={isRoomDetailsModalOpen} onOpenChange={setIsRoomDetailsModalOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Room & Lab Details</DialogTitle>
+        </DialogHeader>
+        <div className="py-4">
+          <ul className="space-y-2">
+            <li className="flex justify-between items-center"><span>Room 101</span> <Badge className="bg-green-100 text-green-800">Available</Badge></li>
+            <li className="flex justify-between items-center"><span>Room 102</span> <Badge className="bg-red-100 text-red-800">Occupied</Badge></li>
+            <li className="flex justify-between items-center"><span>Lab A</span> <Badge className="bg-green-100 text-green-800">Available</Badge></li>
+            <li className="flex justify-between items-center"><span>Room 201</span> <Badge className="bg-green-100 text-green-800">Available</Badge></li>
+            <li className="flex justify-between items-center"><span>Room 202</span> <Badge className="bg-red-100 text-red-800">Occupied</Badge></li>
+          </ul>
+        </div>
+        <DialogFooter>
+          <Button onClick={() => setIsRoomDetailsModalOpen(false)}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+
+  const renderAddFacultyModal = () => (
+    <Dialog open={isAddFacultyModalOpen} onOpenChange={setIsAddFacultyModalOpen}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Add New Faculty</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-4 py-4">
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="name" className="text-right">
+              Name
+            </Label>
+            <Input id="name" value={newFacultyData.name} onChange={handleNewFacultyInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="department" className="text-right">
+              Department
+            </Label>
+            <Input id="department" value={newFacultyData.department} onChange={handleNewFacultyInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="expertise" className="text-right">
+              Expertise
+            </Label>
+            <Input id="expertise" value={newFacultyData.expertise} onChange={handleNewFacultyInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="workload" className="text-right">
+              Workload
+            </Label>
+            <Input id="workload" type="number" value={newFacultyData.workload} onChange={handleNewFacultyInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="availability" className="text-right">
+              Availability
+            </Label>
+            <Input id="availability" value={newFacultyData.availability} onChange={handleNewFacultyInputChange} className="col-span-3" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setIsAddFacultyModalOpen(false)}>Cancel</Button>
+          <Button onClick={handleAddFaculty}>Add Faculty</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+
+  const renderAddStudentModal = () => (
+    <Dialog open={isAddStudentModalOpen} onOpenChange={setIsAddStudentModalOpen}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Add New Student</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-4 py-4">
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="name" className="text-right">
+              Name
+            </Label>
+            <Input id="name" value={newStudentData.name} onChange={handleNewStudentInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="program" className="text-right">
+              Program
+            </Label>
+            <Input id="program" value={newStudentData.program} onChange={handleNewStudentInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="semester" className="text-right">
+              Semester
+            </Label>
+            <Input id="semester" type="number" value={newStudentData.semester} onChange={handleNewStudentInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="major" className="text-right">
+              Major
+            </Label>
+            <Input id="major" value={newStudentData.major} onChange={handleNewStudentInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="minor" className="text-right">
+              Minor
+            </Label>
+            <Input id="minor" value={newStudentData.minor} onChange={handleNewStudentInputChange} className="col-span-3" />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="credits" className="text-right">
+              Credits
+            </Label>
+            <Input id="credits" type="number" value={newStudentData.credits} onChange={handleNewStudentInputChange} className="col-span-3" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setIsAddStudentModalOpen(false)}>Cancel</Button>
+          <Button onClick={handleAddStudent}>Add Student</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
 
   const renderOverview = () => (
     <div className="space-y-6">
@@ -384,153 +502,169 @@ export default function Dashboard() {
     </div>
   )
 
-  const renderStudents = () => (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <div className="flex justify-between items-center">
-            <CardTitle>Student Information</CardTitle>
-            <Button className="bg-blue-600 hover:bg-blue-700">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Student
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center space-x-4 mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search by name, student ID, or semester..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
+  const renderStudents = () => {
+    const filteredStudents = students.filter(student =>
+      student.name.toLowerCase().includes(studentSearchTerm.toLowerCase()) ||
+      student.id.toLowerCase().includes(studentSearchTerm.toLowerCase()) ||
+      student.semester.toString().includes(studentSearchTerm)
+    )
+
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <div className="flex justify-between items-center">
+              <CardTitle>Student Information</CardTitle>
+              <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setIsAddStudentModalOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Student
+              </Button>
             </div>
-            <Button variant="outline">
-              <Filter className="h-4 w-4 mr-2" />
-              Filter
-            </Button>
-            <Button variant="outline">
-              <Download className="h-4 w-4 mr-2" />
-              Export
-            </Button>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-gray-200 dark:border-gray-700">
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Student ID</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Name</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Program</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Semester</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Major</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Minor</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Credits</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {students.map((student) => (
-                  <tr key={student.id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800">
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.id}</td>
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.name}</td>
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.program}</td>
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.semester}</td>
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.major}</td>
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.minor}</td>
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.credits}</td>
-                    <td className="py-3 px-4">
-                      <div className="flex space-x-2">
-                        <Button variant="ghost" size="sm">
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  )
-
-  const renderFaculty = () => (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <div className="flex justify-between items-center">
-            <CardTitle>Faculty Information</CardTitle>
-            <Button className="bg-blue-600 hover:bg-blue-700">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Faculty
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center space-x-4 mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search by name, faculty ID, or department..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center space-x-4 mb-6">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search by name, student ID, or semester..."
+                  value={studentSearchTerm}
+                  onChange={(e) => setStudentSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              <Button variant="outline">
+                <Filter className="h-4 w-4 mr-2" />
+                Filter
+              </Button>
+              <Button variant="outline" onClick={() => exportStudentData(students)}>
+                <Download className="h-4 w-4 mr-2" />
+                Export
+              </Button>
             </div>
-            <Button variant="outline">
-              <Filter className="h-4 w-4 mr-2" />
-              Filter
-            </Button>
-            <Button variant="outline">
-              <Download className="h-4 w-4 mr-2" />
-              Export
-            </Button>
-          </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-gray-200 dark:border-gray-700">
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Faculty ID</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Name</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Department</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Expertise</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Workload</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Availability</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {faculty.map((facultyMember) => (
-                  <tr key={facultyMember.id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800">
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.id}</td>
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.name}</td>
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.department}</td>
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.expertise}</td>
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.workload} hrs/week</td>
-                    <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.availability}</td>
-                    <td className="py-3 px-4">
-                      <div className="flex space-x-2">
-                        <Button variant="ghost" size="sm">
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-gray-200 dark:border-gray-700">
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Student ID</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Name</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Program</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Semester</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Major</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Minor</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Credits</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  )
+                </thead>
+                <tbody>
+                  {filteredStudents.map((student) => (
+                    <tr key={student.id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800">
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.id}</td>
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.name}</td>
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.program}</td>
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.semester}</td>
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.major}</td>
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.minor}</td>
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{student.credits}</td>
+                      <td className="py-3 px-4">
+                        <div className="flex space-x-2">
+                          <Button variant="ghost" size="sm">
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const renderFaculty = () => {
+    const filteredFaculty = faculty.filter(facultyMember =>
+      facultyMember.name.toLowerCase().includes(facultySearchTerm.toLowerCase()) ||
+      facultyMember.id.toLowerCase().includes(facultySearchTerm.toLowerCase()) ||
+      facultyMember.department.toLowerCase().includes(facultySearchTerm.toLowerCase())
+    )
+
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <div className="flex justify-between items-center">
+              <CardTitle>Faculty Information</CardTitle>
+              <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setIsAddFacultyModalOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Faculty
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center space-x-4 mb-6">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search by name, faculty ID, or department..."
+                  value={facultySearchTerm}
+                  onChange={(e) => setFacultySearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              <Button variant="outline">
+                <Filter className="h-4 w-4 mr-2" />
+                Filter
+              </Button>
+              <Button variant="outline" onClick={() => exportFacultyData(faculty)}>
+                <Download className="h-4 w-4 mr-2" />
+                Export
+              </Button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-gray-200 dark:border-gray-700">
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Faculty ID</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Name</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Department</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Expertise</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Workload</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Availability</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-900 dark:text-white">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredFaculty.map((facultyMember) => (
+                    <tr key={facultyMember.id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800">
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.id}</td>
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.name}</td>
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.department}</td>
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.expertise}</td>
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.workload} hrs/week</td>
+                      <td className="py-3 px-4 text-sm text-gray-900 dark:text-white">{facultyMember.availability}</td>
+                      <td className="py-3 px-4">
+                        <div className="flex space-x-2">
+                          <Button variant="ghost" size="sm">
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
 
   const renderReports = () => (
     <div className="space-y-6">
@@ -613,10 +747,20 @@ export default function Dashboard() {
                       <span className="font-medium">58</span>
                     </div>
                     <div className="pt-3 border-t border-gray-200 dark:border-gray-700 space-y-2">
-                      <Button size="sm" className="w-full" variant="outline">
-                        <FileText className="h-4 w-4 mr-2" />
-                        Course Codes & Credits
+                      <Button 
+                        size="sm" 
+                        className="w-full"
+                        onClick={() => exportCourseData(courses)}
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        Export Course Data
                       </Button>
+                      <Link href="/courses">
+                        <Button size="sm" className="w-full" variant="outline">
+                          <FileText className="h-4 w-4 mr-2" />
+                          Course Codes & Credits
+                        </Button>
+                      </Link>
                       <Button size="sm" className="w-full" variant="outline">
                         <Award className="h-4 w-4 mr-2" />
                         Theory Courses
@@ -701,7 +845,7 @@ export default function Dashboard() {
                       <span className="font-medium text-red-600">7</span>
                     </div>
                     <div className="pt-3 border-t border-gray-200 dark:border-gray-700">
-                      <Button size="sm" className="w-full" variant="outline">
+                      <Button size="sm" className="w-full" variant="outline" onClick={() => setIsRoomDetailsModalOpen(true)}>
                         <MapPin className="h-4 w-4 mr-2" />
                         View Room Details
                       </Button>
@@ -841,6 +985,9 @@ export default function Dashboard() {
             {activeTab === 'reports' && renderReports()}
           </motion.div>
         </motion.div>
+        {renderAddStudentModal()}
+        {renderAddFacultyModal()}
+        {renderRoomDetailsModal()}
       </div>
     </div>
   )

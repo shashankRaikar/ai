@@ -52,7 +52,6 @@ export const exportStudentData = (students: any[]) => {
     'Credits': student.credits
   }))
   
-  exportToPDF(data, 'students.pdf', 'Student Information Report')
   exportToExcel(data, 'students.xlsx')
 }
 
@@ -66,7 +65,6 @@ export const exportFacultyData = (faculty: any[]) => {
     'Availability': member.availability
   }))
   
-  exportToPDF(data, 'faculty.pdf', 'Faculty Information Report')
   exportToExcel(data, 'faculty.xlsx')
 }
 
@@ -83,6 +81,40 @@ export const exportCourseData = (courses: any[]) => {
     'Capacity': course.capacity
   }))
   
-  exportToPDF(data, 'courses.pdf', 'Course Information Report')
-  exportToExcel(data, 'courses.xlsx')
-}
+    exportToExcel(data, 'courses.xlsx')
+  
+  }
+  
+  
+  
+  export const exportTimetableData = (timetable: any) => {
+  
+    if (!timetable) return
+  
+  
+  
+    const data = timetable.entries.map((entry: any) => ({
+  
+      Day: entry.day,
+  
+      Time: entry.time,
+  
+      'Course Code': entry.courseCode,
+  
+      'Course Name': entry.courseName,
+  
+      Faculty: entry.faculty,
+  
+      Room: entry.room,
+  
+      Type: entry.type
+  
+    }))
+  
+  
+  
+    exportToExcel(data, `${timetable.name.replace(/ /g, '_')}.xlsx`)
+  
+  }
+  
+  

@@ -17,16 +17,79 @@ model User {
   id        String   @id @default(cuid())
   email     String   @unique
   name      String?
+  role      String   @default("user") // admin, faculty, student
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
-model Post {
-  id        String   @id @default(cuid())
-  title     String
-  content   String?
-  published Boolean  @default(false)
-  authorId  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model Course {
+  id          String       @id @default(cuid())
+  courseCode  String       @unique
+  courseName  String
+  type        String      // Core, Elective
+  category    String      // Theory, Practical
+  credits     Int
+  program     String
+  semester    Int
+  description String?
+  enrolled    Int         @default(0)
+  capacity    Int
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  timetables  TimetableEntry[]
+}
+
+model Faculty {
+  id           String       @id @default(cuid())
+  name         String
+  department   String
+  expertise    String
+  workload     Int
+  availability String      // e.g., "Mon-Wed-Fri"
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  timetables   TimetableEntry[]
+}
+
+model Classroom {
+  id        String       @id @default(cuid())
+  name      String      @unique
+  capacity  Int
+  type      String      // Lecture Hall, Lab, Classroom
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  timetables TimetableEntry[]
+}
+
+model Timetable {
+  id          String       @id @default(cuid())
+  name        String
+  program     String
+  semester    Int
+  status      String      // active, draft, archived
+  generatedAt DateTime    @default(now())
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  entries     TimetableEntry[]
+}
+
+model TimetableEntry {
+  id          String    @id @default(cuid())
+  courseCode  String
+  time        String
+  day         String
+  type        String    // lecture, lab, tutorial
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  timetable   Timetable @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+  timetableId String
+  
+  faculty     Faculty   @relation(fields: [facultyId], references: [id])
+  facultyId   String
+  
+  classroom   Classroom @relation(fields: [classroomId], references: [id])
+  classroomId String
+  
+  course      Course    @relation(fields: [courseCode], references: [courseCode])
 }

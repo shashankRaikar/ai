@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -18,9 +18,14 @@ import {
   User,
   BookOpen,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  ArrowUp
 } from 'lucide-react'
 import { useAuth } from '@/components/providers'
+import { exportTimetableData } from '@/lib/export'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 interface TimetableEntry {
   id: string
@@ -47,8 +52,11 @@ export default function Timetables() {
   const { isLoggedIn } = useAuth()
   const [selectedTimetable, setSelectedTimetable] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list')
+  const [showGoToTop, setShowGoToTop] = useState(false)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+  const [editingTimetable, setEditingTimetable] = useState<Timetable | null>(null)
   
-  const [timetables] = useState<Timetable[]>([
+  const [timetables, setTimetables] = useState<Timetable[]>([
     {
       id: '1',
       name: 'B.Ed. Semester 3',
@@ -158,6 +166,36 @@ export default function Timetables() {
           type: 'lecture'
         }
       ]
+    },
+    {
+      id: '4',
+      name: 'B.Tech CSE Semester 5',
+      program: 'B.Tech CSE',
+      semester: 5,
+      status: 'active',
+      generatedAt: '2024-01-22',
+      entries: [
+        {
+          id: '9',
+          courseCode: 'CSE301',
+          courseName: 'Operating Systems',
+          faculty: 'Dr. John Doe',
+          room: 'Room 301',
+          time: '9:30 AM - 11:00 AM',
+          day: 'Monday',
+          type: 'lecture'
+        },
+        {
+          id: '10',
+          courseCode: 'CSE302',
+          courseName: 'Database Management',
+          faculty: 'Prof. Jane Smith',
+          room: 'Lab 102',
+          time: '11:00 AM - 12:30 PM',
+          day: 'Monday',
+          type: 'lab'
+        }
+      ]
     }
   ])
 
@@ -172,11 +210,75 @@ export default function Timetables() {
 
   const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
+  const [isLatestSelected, setIsLatestSelected] = useState(false)
+
+  const getLatestTimetable = () => {
+    return timetables.length > 0 ? timetables[timetables.length - 1] : null
+  }
+
   useEffect(() => {
     if (!isLoggedIn) {
       window.location.href = '/auth'
     }
   }, [isLoggedIn])
+
+  useEffect(() => {
+    const latestTimetable = getLatestTimetable()
+    if (latestTimetable) {
+      setSelectedTimetable(latestTimetable.id)
+      setIsLatestSelected(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (window.scrollY > 200) {
+        setShowGoToTop(true)
+      } else {
+        setShowGoToTop(false)
+      }
+    }
+
+    window.addEventListener('scroll', handleScroll)
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
+  const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    })
+  }
+
+  const handleGenerateTimetable = () => {
+    // Default to generating for B.Ed. semester 3 - you can add a dialog to select program and semester
+    const { generateTimetable, validateTimetable } = require('@/lib/timetable-generator')
+    const generatedTimetable = generateTimetable('B.Ed.', 3)
+    
+    // Validate the timetable
+    const validation = validateTimetable(generatedTimetable.entries)
+    if (!validation.isValid) {
+      console.error('Timetable has conflicts:', validation.conflicts)
+      return
+    }
+
+    setTimetables(prev => [...prev, generatedTimetable])
+    setSelectedTimetable(generatedTimetable.id)
+  }
+
+  const handleToggleStatus = (timetableId: string, currentStatus: 'active' | 'draft' | 'archived') => {
+    const newStatus = currentStatus === 'active' ? 'draft' : 'active'
+    setTimetables(prev =>
+      prev.map(t => (t.id === timetableId ? { ...t, status: newStatus } : t))
+    )
+  }
+
+  const handleDeleteTimetable = (timetableId: string) => {
+    if (window.confirm('Are you sure you want to delete this timetable?')) {
+      setTimetables(prev => prev.filter(t => t.id !== timetableId))
+      setSelectedTimetable(null)
+    }
+  }
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -210,6 +312,71 @@ export default function Timetables() {
     )
   }
 
+  const handleUpdateTimetable = () => {
+    if (!editingTimetable) return
+    setTimetables(prev =>
+      prev.map(t => (t.id === editingTimetable.id ? editingTimetable : t))
+    )
+    setIsEditModalOpen(false)
+    setEditingTimetable(null)
+  }
+
+  const renderEditModal = () => {
+    if (!editingTimetable) return null
+
+    return (
+      <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Timetable</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Timetable Name</Label>
+              <Input
+                id="name"
+                value={editingTimetable.name}
+                onChange={(e) =>
+                  setEditingTimetable({ ...editingTimetable, name: e.target.value })
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="program">Program</Label>
+              <Input
+                id="program"
+                value={editingTimetable.program}
+                onChange={(e) =>
+                  setEditingTimetable({ ...editingTimetable, program: e.target.value })
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="semester">Semester</Label>
+              <Input
+                id="semester"
+                type="number"
+                value={editingTimetable.semester}
+                onChange={(e) =>
+                  setEditingTimetable({
+                    ...editingTimetable,
+                    semester: parseInt(e.target.value, 10) || 0
+                  })
+                }
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleUpdateTimetable}>Save Changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
   const selectedTimetableData = timetables.find(t => t.id === selectedTimetable)
 
   return (
@@ -231,11 +398,24 @@ export default function Timetables() {
               </p>
             </div>
             <div className="flex space-x-3">
+              <Button
+                variant={isLatestSelected ? 'default' : 'outline'}
+                onClick={() => {
+                  const latest = getLatestTimetable()
+                  if (latest) {
+                    setSelectedTimetable(latest.id)
+                    setIsLatestSelected(true)
+                  }
+                }}
+              >
+                <Clock className="h-4 w-4 mr-2" />
+                Latest
+              </Button>
               <Button variant="outline">
                 <Download className="h-4 w-4 mr-2" />
                 Export
               </Button>
-              <Button className="bg-blue-600 hover:bg-blue-700">
+              <Button className="bg-blue-600 hover:bg-blue-700" onClick={handleGenerateTimetable}>
                 <Plus className="h-4 w-4 mr-2" />
                 Generate Timetable
               </Button>
@@ -328,7 +508,10 @@ export default function Timetables() {
                               ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                               : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
                           }`}
-                          onClick={() => setSelectedTimetable(timetable.id)}
+                          onClick={() => {
+                            setSelectedTimetable(timetable.id)
+                            setIsLatestSelected(false)
+                          }}
                         >
                           <div className="flex justify-between items-start mb-2">
                             <h3 className="font-medium text-gray-900 dark:text-white">
@@ -365,13 +548,23 @@ export default function Timetables() {
                     <div className="flex justify-between items-center">
                       <CardTitle>{selectedTimetableData.name}</CardTitle>
                       <div className="flex space-x-2">
-                        <Button variant="outline" size="sm">
+                        <Button variant="outline" size="sm" onClick={() => handleToggleStatus(selectedTimetableData.id, selectedTimetableData.status)}>
+                          {selectedTimetableData.status === 'active' ? 'Set as Draft' : 'Set as Active'}
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => {
+                          setEditingTimetable(selectedTimetableData)
+                          setIsEditModalOpen(true)
+                        }}>
                           <Edit className="h-4 w-4 mr-2" />
                           Edit
                         </Button>
-                        <Button variant="outline" size="sm">
+                        <Button variant="outline" size="sm" onClick={() => exportTimetableData(selectedTimetableData)}>
                           <Download className="h-4 w-4 mr-2" />
                           Export
+                        </Button>
+                        <Button variant="destructive" size="sm" onClick={() => handleDeleteTimetable(selectedTimetableData.id)}>
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete
                         </Button>
                       </div>
                     </div>
@@ -471,6 +664,26 @@ export default function Timetables() {
           </div>
         </motion.div>
       </div>
+      <AnimatePresence>
+        {showGoToTop && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            transition={{ duration: 0.2 }}
+            className="fixed bottom-8 right-8"
+          >
+            <Button
+              className="rounded-full"
+              size="icon"
+              onClick={scrollToTop}
+            >
+              <ArrowUp className="h-5 w-5" />
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {renderEditModal()}
     </div>
   )
 }
